@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import { BoxClient, BoxError, sendFax, SendEvent } from "../core/fritzbox";
+import { getLocale, msg, setLocale, toLocale } from "../core/i18n";
 import { BilevelPage, encodePages } from "../core/sff";
 import { decryptPassword, encryptPassword, loadSettings, saveSettings, Settings } from "./settings";
 
@@ -38,7 +39,7 @@ function createWindow() {
     height: 860,
     minWidth: 980,
     minHeight: 640,
-    title: "PDF2Fax für FRITZ!Box",
+    title: msg().appTitle,
     backgroundColor: "#f4f6f9",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -48,7 +49,7 @@ function createWindow() {
     },
   });
   win.setMenuBarVisibility(false);
-  win.loadURL("app://local/index.html");
+  win.loadURL(`app://local/index.html?lang=${getLocale()}`);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: "deny" };
@@ -70,6 +71,7 @@ ipcMain.handle(
     if (trustFingerprint !== undefined) next.certFingerprint = trustFingerprint ?? undefined;
     if (password !== undefined) Object.assign(next, encryptPassword(password));
     saveSettings(next);
+    if (rest.language) setLocale(toLocale(rest.language));
     box = null;
     return true;
   },
@@ -86,7 +88,7 @@ ipcMain.handle("box:connect", async (_e, override?: { url: string; username: str
       // trust on first use: report the certificate, the user confirms it in the settings
       await client.raw("GET", "/login_sid.lua", { params: { version: "2" } });
       if (client.seenFingerprint) {
-        return { ok: false, code: "cert-unknown", message: "Zertifikat bestätigen", fingerprint: client.seenFingerprint };
+        return { ok: false, code: "cert-unknown", message: msg().certTitle, fingerprint: client.seenFingerprint };
       }
     }
     const info = await client.faxInfo();
@@ -100,7 +102,7 @@ ipcMain.handle("box:connect", async (_e, override?: { url: string; username: str
 ipcMain.handle("pdf:open", async () => {
   if (!win) return null;
   const r = await dialog.showOpenDialog(win, {
-    title: "PDF auswählen",
+    title: msg().choosePdf,
     filters: [{ name: "PDF", extensions: ["pdf"] }],
     properties: ["openFile"],
   });
@@ -112,7 +114,7 @@ ipcMain.handle("pdf:open", async () => {
 ipcMain.handle(
   "fax:send",
   async (e, job: { dest: string; src: string; senderName: string; pages: BilevelPage[] }) => {
-    if (current) return { ok: false, code: "busy", message: "Es läuft schon ein Versand." };
+    if (current) return { ok: false, code: "busy", message: msg().errBusy };
     const send = (ev: SendEvent) => e.sender.send("fax:event", ev);
     current = new AbortController();
     try {
@@ -148,6 +150,7 @@ ipcMain.handle("fax:totp", async (_e, code: string) => {
 });
 
 app.whenReady().then(() => {
+  setLocale(toLocale(loadSettings().language ?? app.getLocale()));
   protocol.handle("app", (req) => {
     const rel = decodeURIComponent(new URL(req.url).pathname);
     const file = path.normalize(path.join(RENDERER_DIR, rel));

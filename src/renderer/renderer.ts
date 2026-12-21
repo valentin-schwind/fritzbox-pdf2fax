@@ -1,4 +1,5 @@
 import * as pdfjs from "pdfjs-dist";
+import { getLocale, LANGUAGE_NAMES, Locale, Messages, msg, setLocale, toLocale } from "../core/i18n";
 import { bilevelToRgba, linesForPage, RasterMode, toBilevel } from "../core/raster";
 import { A4_LINES, BilevelPage, LINE_WIDTH } from "../core/sff";
 
@@ -57,6 +58,7 @@ const el = {
   connDot: $("connDot"),
   connText: $("connText"),
   settings: $<HTMLDialogElement>("settings"),
+  setLang: $<HTMLSelectElement>("setLang"),
   setUrl: $<HTMLInputElement>("setUrl"),
   setUser: $<HTMLInputElement>("setUser"),
   setPass: $<HTMLInputElement>("setPass"),
@@ -96,8 +98,32 @@ let docs: Doc[] = [];
 let nextId = 1;
 let info: FaxInfo | null = null;
 let connected = false;
+/** Connection state as a function, so that it can be shown again in another language. */
+let connText = () => msg().notConnected;
 let view: "orig" | "fax" = "orig";
 let pendingFingerprint: string | null = null;
+
+// ---------------------------------------------------------------- language
+
+/** Keys of plain texts (not the ones that take parameters). */
+type TextKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
+
+/** Fill in all elements marked with data-i18n (text), data-i18n-placeholder or data-i18n-alt. */
+function translateDom() {
+  document.documentElement.lang = getLocale();
+  document.title = msg().appTitle;
+  const m = msg();
+  for (const e of document.querySelectorAll<HTMLElement>("[data-i18n]")) e.textContent = m[e.dataset.i18n as TextKey];
+  for (const e of document.querySelectorAll<HTMLInputElement>("[data-i18n-placeholder]")) e.placeholder = m[e.dataset.i18nPlaceholder as TextKey];
+  for (const e of document.querySelectorAll<HTMLImageElement>("[data-i18n-alt]")) e.alt = m[e.dataset.i18nAlt as TextKey];
+}
+
+/** An option whose text follows the language. */
+function textOption(key: TextKey, value: string): HTMLOptionElement {
+  const o = new Option(msg()[key], value);
+  o.dataset.i18n = key;
+  return o;
+}
 
 // ---------------------------------------------------------------- helpers
 
@@ -157,7 +183,7 @@ function toFaxCanvas(source: CanvasImageSource, sw: number, sh: number, lines: n
 }
 
 const fmtDate = (d = new Date()) =>
-  d.toLocaleString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  d.toLocaleString(msg().dateLocale, { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 // ---------------------------------------------------------------- loading documents
 
@@ -195,16 +221,16 @@ async function addFiles(files: { name: string; type: string; blob: Blob }[]) {
   for (const f of files) {
     const lower = f.name.toLowerCase();
     try {
-      setSummary(`Lade ${f.name} …`);
+      setSummary(msg().loading(f.name));
       if (f.type === "application/pdf" || lower.endsWith(".pdf")) {
         docs.push(await loadPdf(f.name, new Uint8Array(await f.blob.arrayBuffer())));
       } else if (/^image\/(png|jpeg|gif|webp|bmp)$/.test(f.type) || /\.(png|jpe?g|gif|webp|bmp)$/.test(lower)) {
         docs.push(await loadImage(f.name, f.blob));
       } else {
-        alertMsg(`${f.name}: nur PDF, PNG oder JPG werden unterstützt.`);
+        alertMsg(msg().unsupportedFile(f.name));
       }
     } catch (e) {
-      alertMsg(`${f.name} konnte nicht geöffnet werden: ${(e as Error).message}`);
+      alertMsg(msg().openFailed(f.name, (e as Error).message));
     }
   }
   render();
@@ -252,7 +278,7 @@ function totalPages(): number {
   return docs.reduce((n, d) => n + d.pages.length, 0) + (hasCover() ? 1 : 0);
 }
 
-/** Render the cover page (like the box's own "Fax senden" page does with Betreff and Text). */
+/** Render the cover page (like the box's own "Fax senden" page does with subject and text). */
 function coverCanvas(): HTMLCanvasElement {
   const yScale = 7.7 / (LINE_WIDTH / 210); // draw in square units, squeeze to fine lines
   const sq = newCanvas(LINE_WIDTH, Math.round(A4_LINES / yScale));
@@ -264,7 +290,7 @@ function coverCanvas(): HTMLCanvasElement {
   const font = "'Helvetica Neue', Arial, 'Liberation Sans', sans-serif";
   let y = 190;
   ctx.font = `bold 92px ${font}`;
-  ctx.fillText("Telefax", m, y);
+  ctx.fillText(msg().coverTitle, m, y);
   y += 40;
   ctx.fillRect(m, y, LINE_WIDTH - 2 * m, 5);
   y += 80;
@@ -272,12 +298,12 @@ function coverCanvas(): HTMLCanvasElement {
   const src = el.sendWith.selectedOptions[0]?.textContent?.trim() ?? "";
   const senderLines = el.sender.value.trim().split(/\r?\n/).filter(Boolean);
   const rows: [string, string][] = [
-    ["An", el.to.value.trim()],
-    ["Faxnummer", el.number.value.trim()],
-    ...senderLines.map((l, i): [string, string] => [i === 0 ? "Von" : "", l]),
-    ["Absender-Fax", el.sendWith.value ? src : ""],
-    ["Datum", fmtDate()],
-    ["Seiten", `${totalPages()} (inklusive Deckblatt)`],
+    [msg().coverTo, el.to.value.trim()],
+    [msg().coverNumber, el.number.value.trim()],
+    ...senderLines.map((l, i): [string, string] => [i === 0 ? msg().coverFrom : "", l]),
+    [msg().coverSenderFax, el.sendWith.value ? src : ""],
+    [msg().coverDate, fmtDate()],
+    [msg().coverPages, msg().coverPageCount(totalPages())],
   ];
   for (const [k, v] of rows) {
     if (!v) continue;
@@ -320,9 +346,9 @@ function render() {
   for (const d of docs) {
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.textContent = `${d.name} · ${d.pages.length} S.`;
+    chip.textContent = msg().fileChip(d.name, d.pages.length);
     const x = document.createElement("button");
-    x.title = "Entfernen";
+    x.title = msg().remove;
     x.textContent = "×";
     x.onclick = () => {
       docs = docs.filter((o) => o.id !== d.id);
@@ -339,18 +365,21 @@ function render() {
     const c = coverCanvas();
     const cp: SourcePage = { canvas: c, thumb: "", faxThumb: {}, bilevel: {} };
     const src = view === "fax" ? faxThumbOf(cp, "text") : thumbOf(c);
-    items.push({ src, label: "Deckblatt", cover: true, big: () => thumbOf(view === "fax" ? bilevelCanvas(bilevelOf(cp, "text")) : c, 1000) });
+    items.push({ src, label: msg().coverPage, cover: true, big: () => thumbOf(view === "fax" ? bilevelCanvas(bilevelOf(cp, "text")) : c, 1000) });
   }
   let n = 0;
   for (const d of docs) {
     for (const p of d.pages) {
       n++;
       const src = view === "fax" ? faxThumbOf(p, mode) : p.thumb;
-      items.push({ src, label: `Seite ${n}`, big: () => thumbOf(view === "fax" ? bilevelCanvas(bilevelOf(p, mode)) : p.canvas, 1000) });
+      items.push({ src, label: msg().page(n), big: () => thumbOf(view === "fax" ? bilevelCanvas(bilevelOf(p, mode)) : p.canvas, 1000) });
     }
   }
   if (!docs.length && !items.length) {
-    el.pages.innerHTML = '<div class="empty muted">Noch kein Dokument. Ohne PDF wird nur das Deckblatt gesendet.</div>';
+    const empty = document.createElement("div");
+    empty.className = "empty muted";
+    empty.textContent = msg().noDocument;
+    el.pages.appendChild(empty);
   }
   for (const it of items) {
     const fig = document.createElement("div");
@@ -380,9 +409,9 @@ function updateSendState() {
   const hasNumber = el.number.value.replace(/[^\d]/g, "").length >= 3;
   const ready = connected && hasNumber && Boolean(el.sendWith.value) && pages > 0;
   el.send.disabled = !ready;
-  if (!connected) setSummary("Erst unter „Einstellungen“ mit der FRITZ!Box verbinden.");
-  else if (!hasNumber) setSummary("Faxnummer eingeben.");
-  else setSummary(`${pages} Seite${pages === 1 ? "" : "n"} bereit${pages > 10 ? " · Hinweis: die FRITZ!Box-Oberfläche erlaubt höchstens 10 Seiten" : ""}`);
+  if (!connected) setSummary(msg().summaryConnect);
+  else if (!hasNumber) setSummary(msg().summaryNumber);
+  else setSummary(msg().summaryReady(pages) + (pages > 10 ? ` · ${msg().summaryTooMany}` : ""));
 }
 
 // ---------------------------------------------------------------- connection
@@ -390,9 +419,9 @@ function updateSendState() {
 function applyInfo(i: FaxInfo) {
   info = i;
   el.sendWith.innerHTML = "";
-  if (!i.senders.length) el.sendWith.innerHTML = '<option value="">– keine Faxnummer eingerichtet –</option>';
+  if (!i.senders.length) el.sendWith.add(textOption("noFaxNumber", ""));
   for (const s of i.senders) el.sendWith.add(new Option(s.label, s.value));
-  el.phonebook.innerHTML = '<option value="manu">Manuelle Eingabe</option>';
+  el.phonebook.replaceChildren(textOption("manualEntry", "manu"));
   for (const b of i.phonebooks) el.phonebook.add(new Option(b.name, b.id));
   if (!el.sender.value.trim() && i.senderLong) el.sender.value = i.senderLong;
   updatePhonebook();
@@ -409,22 +438,23 @@ function updatePhonebook() {
   }
 }
 
-function setConnected(ok: boolean, text: string) {
+function setConnected(ok: boolean, text: () => string) {
   connected = ok;
+  connText = text;
   el.connDot.classList.toggle("ok", ok);
-  el.connText.textContent = text;
+  el.connText.textContent = text();
   updateSendState();
 }
 
 async function connect(override?: { url: string; username: string; password?: string }): Promise<Result> {
-  setConnected(false, "Verbinde …");
+  setConnected(false, () => msg().connecting);
   const r = await window.fax.connect(override);
   if (r.ok && r.info) {
     applyInfo(r.info);
     const s = await window.fax.getSettings();
-    setConnected(true, `Verbunden mit ${s.url.replace(/^https?:\/\//, "")}${r.username ? ` als ${r.username}` : ""}`);
-    if (!r.info.configured) alertMsg("Die Faxfunktion der FRITZ!Box ist nicht eingerichtet (Telefonie › Telefoniegeräte › Faxfunktion).");
-  } else setConnected(false, r.code === "cert-unknown" ? "Zertifikat bestätigen" : "Nicht verbunden");
+    setConnected(true, () => msg().connectedTo(s.url.replace(/^https?:\/\//, ""), r.username ?? ""));
+    if (!r.info.configured) alertMsg(msg().faxNotConfigured);
+  } else setConnected(false, () => (r.code === "cert-unknown" ? msg().certTitle : msg().notConnected));
   return r;
 }
 
@@ -433,7 +463,9 @@ async function openSettings(message?: string) {
   el.setUrl.value = s.url ?? "http://fritz.box";
   el.setUser.value = s.username ?? "";
   el.setPass.value = "";
-  el.setPass.placeholder = s.hasPassword ? "gespeichert – leer lassen zum Beibehalten" : "Kennwort der FRITZ!Box";
+  el.setPass.dataset.i18nPlaceholder = s.hasPassword ? "passwordSaved" : "passwordHint";
+  el.setLang.value = getLocale();
+  translateDom();
   el.setMsg.textContent = message ?? "";
   el.setMsg.className = `msg${message ? " err" : ""}`;
   el.certBox.classList.add("hidden");
@@ -450,14 +482,14 @@ el.btnConnect.addEventListener("click", async (ev) => {
   if (password) patch.password = password;
   if (pendingFingerprint) {
     if (!el.certOk.checked) {
-      el.setMsg.textContent = "Bitte den Fingerabdruck bestätigen.";
+      el.setMsg.textContent = msg().certConfirmFirst;
       el.setMsg.className = "msg err";
       return;
     }
     patch.trustFingerprint = pendingFingerprint;
   }
   await window.fax.saveSettings(patch);
-  el.setMsg.textContent = "Verbinde …";
+  el.setMsg.textContent = msg().connecting;
   el.setMsg.className = "msg";
   const r = await connect();
   if (r.ok) {
@@ -469,11 +501,11 @@ el.btnConnect.addEventListener("click", async (ev) => {
     el.certFp.textContent = r.fingerprint;
     el.certOk.checked = false;
     el.certBox.classList.remove("hidden");
-    el.setMsg.textContent = "Die FRITZ!Box nutzt ein eigenes Zertifikat. Fingerabdruck prüfen und bestätigen.";
+    el.setMsg.textContent = msg().certExplain;
     el.setMsg.className = "msg";
     return;
   }
-  el.setMsg.textContent = r.message ?? "Verbindung fehlgeschlagen.";
+  el.setMsg.textContent = r.message ?? msg().connectFailed;
   el.setMsg.className = "msg err";
 });
 
@@ -492,7 +524,7 @@ function finish(ok: boolean, text: string) {
   el.progBar.style.width = "100%";
   el.progMsg.textContent = text;
   el.progMsg.className = `msg ${ok ? "ok" : "err"}`;
-  el.progTitle.textContent = ok ? "Fax gesendet" : "Fax nicht gesendet";
+  el.progTitle.textContent = ok ? msg().sent : msg().notSent;
   el.progCancel.classList.add("hidden");
   el.progClose.classList.remove("hidden");
   el.tfa.classList.add("hidden");
@@ -503,14 +535,12 @@ window.fax.onEvent((ev) => {
   else if (ev.type === "twofactor") {
     const c = ev.challenge;
     const ways: string[] = [];
-    if (c.methods.includes("button")) ways.push("eine beliebige Taste an der FRITZ!Box drücken");
-    if (c.methods.includes("dtmf") && c.code) ways.push(`an einem Telefon der FRITZ!Box *1${c.code} wählen`);
-    el.tfaText.textContent = ways.length
-      ? `Bitte ${ways.join(" oder ")}.`
-      : "Bitte den Code aus der Authenticator-App eingeben.";
+    if (c.methods.includes("button")) ways.push(msg().tfaButton);
+    if (c.methods.includes("dtmf") && c.code) ways.push(msg().tfaDial(c.code));
+    el.tfaText.textContent = ways.length ? msg().tfaPlease(ways) : msg().tfaEnterCode;
     el.tfaTotp.classList.toggle("hidden", !c.totpAvailable);
     el.tfa.classList.remove("hidden");
-    step("Warte auf Bestätigung an der FRITZ!Box …");
+    step(msg().tfaWaiting);
   } else if (ev.type === "status") {
     el.tfa.classList.add("hidden");
     el.progBar.className = ev.status.status === 4 ? "indeterminate" : "";
@@ -521,7 +551,7 @@ window.fax.onEvent((ev) => {
 
 el.tfaSubmit.addEventListener("click", async () => {
   const ok = await window.fax.submitTotp(el.tfaCode.value.trim());
-  if (!ok) el.tfaText.textContent = "Der Code wurde nicht angenommen.";
+  if (!ok) el.tfaText.textContent = msg().tfaWrongCode;
 });
 
 el.send.addEventListener("click", async () => {
@@ -538,7 +568,7 @@ el.send.addEventListener("click", async () => {
   el.progBar.className = "";
   el.progBar.style.width = "0";
   el.progMsg.textContent = "";
-  el.progTitle.textContent = "Fax wird gesendet";
+  el.progTitle.textContent = msg().sending;
   el.progCancel.classList.remove("hidden");
   el.progClose.classList.add("hidden");
   el.tfa.classList.add("hidden");
@@ -551,9 +581,9 @@ el.send.addEventListener("click", async () => {
     pages,
   });
   if (r.ok) {
-    finish(true, `${pages.length} Seite${pages.length === 1 ? "" : "n"} an ${el.number.value.trim()} zugestellt.`);
+    finish(true, msg().delivered(pages.length, el.number.value.trim()));
     window.fax.saveSettings({ senderName: el.sender.value, senderNumber: el.sendWith.value });
-  } else finish(false, r.message ?? "Unbekannter Fehler.");
+  } else finish(false, r.message ?? msg().unknownError);
 });
 
 el.progCancel.addEventListener("click", () => window.fax.cancel());
@@ -620,6 +650,22 @@ el.to.addEventListener("input", () => {
 el.lightbox.onclick = () => el.lightbox.classList.add("hidden");
 $("btnSettings").onclick = () => openSettings();
 
+for (const [value, name] of Object.entries(LANGUAGE_NAMES)) el.setLang.add(new Option(name, value));
+el.setLang.addEventListener("change", async () => {
+  const language = el.setLang.value as Locale;
+  setLocale(language);
+  translateDom();
+  el.connText.textContent = connText();
+  el.setMsg.textContent = ""; // may hold an error in the previous language
+  el.date.value = fmtDate();
+  render();
+  await window.fax.saveSettings({ language });
+});
+
+// the main process passes the language in the address, so the first paint is already right
+setLocale(toLocale(new URLSearchParams(location.search).get("lang")));
+translateDom();
+el.connText.textContent = connText();
 el.date.value = fmtDate();
 setInterval(() => (el.date.value = fmtDate()), 30000);
 

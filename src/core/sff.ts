@@ -193,14 +193,14 @@ class ByteSink {
 
 /** Encode bilevel pages into one SFF document. */
 export function encodePages(pages: BilevelPage[]): Uint8Array {
-  if (pages.length === 0) throw new SffError("Ein Fax braucht mindestens eine Seite.");
+  if (pages.length === 0) throw new SffError("A fax needs at least one page.");
   const out = new ByteSink();
   out.push(FILE_HEADER);
   const cache = new Map<string, Uint8Array>();
   pages.forEach((page, i) => {
-    if (page.height <= 0) throw new SffError(`Seite ${i + 1} ist leer.`);
+    if (page.height <= 0) throw new SffError(`Page ${i + 1} is empty.`);
     if (page.data.length !== page.height * ROW_BYTES) {
-      throw new SffError(`Seite ${i + 1}: erwartet ${page.height * ROW_BYTES} Bytes, erhalten ${page.data.length}.`);
+      throw new SffError(`Page ${i + 1}: expected ${page.height * ROW_BYTES} bytes, got ${page.data.length}.`);
     }
     out.push(PAGE_HEADER);
     for (let y = 0; y < page.height; y++) {
@@ -232,14 +232,14 @@ function rowKey(data: Uint8Array, off: number): string {
 /** Coded rows of every page; `null` stands for a white line from a skip record. */
 export function pageRows(data: Uint8Array): (Uint8Array | null)[][] {
   if (data.length < 20 || String.fromCharCode(...data.subarray(0, 4)) !== "Sfff") {
-    throw new SffError("Kein SFF-Dokument.");
+    throw new SffError("Not an SFF document.");
   }
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let pos = view.getUint16(10, true);
   const pages: (Uint8Array | null)[][] = [];
   let current: (Uint8Array | null)[] | null = null;
   const need = (n: number) => {
-    if (pos + n > data.length) throw new SffError("SFF-Dokument ist abgeschnitten.");
+    if (pos + n > data.length) throw new SffError("SFF document is truncated.");
   };
   for (;;) {
     need(1);
@@ -254,12 +254,12 @@ export function pageRows(data: Uint8Array): (Uint8Array | null)[][] {
       if (current) pages.push(current);
       need(8);
       const lineLen = view.getUint16(pos + 6, true);
-      if (lineLen !== LINE_WIDTH) throw new SffError(`Nicht unterstützte Zeilenlänge ${lineLen}.`);
+      if (lineLen !== LINE_WIDTH) throw new SffError(`Unsupported line length ${lineLen}.`);
       current = [];
       pos += 2 + size;
       continue;
     }
-    if (!current) throw new SffError("Zeilendaten vor dem ersten Seitenkopf.");
+    if (!current) throw new SffError("Row data before the first page header.");
     let n: number;
     if (rec === 0) {
       need(3);
@@ -281,7 +281,7 @@ export function pageRows(data: Uint8Array): (Uint8Array | null)[][] {
     current.push(data.subarray(pos, pos + n));
     pos += n;
   }
-  if (pages.length === 0) throw new SffError("SFF-Dokument hat keine Seiten.");
+  if (pages.length === 0) throw new SffError("SFF document has no pages.");
   return pages;
 }
 
@@ -316,7 +316,7 @@ export function decodeRow(coded: Uint8Array): Uint8Array {
   let bitPos = 0;
   const totalBits = coded.length * 8;
   const nextBit = () => {
-    if (bitPos >= totalBits) throw new SffError("Zeile endet mitten im Code.");
+    if (bitPos >= totalBits) throw new SffError("Row ends in the middle of a code.");
     const b = (coded[bitPos >> 3] >> (bitPos & 7)) & 1;
     bitPos++;
     return b;
@@ -326,9 +326,9 @@ export function decodeRow(coded: Uint8Array): Uint8Array {
   while (x < LINE_WIDTH) {
     let node: DecodeNode | undefined = black ? BLACK_TREE : WHITE_TREE;
     while (node && node.run === undefined) node = node[nextBit()];
-    if (!node) throw new SffError("Ungültiger Modified-Huffman-Code.");
+    if (!node) throw new SffError("Invalid Modified Huffman code.");
     const run = node.run!;
-    if (x + run > LINE_WIDTH) throw new SffError("Zeile ist zu lang.");
+    if (x + run > LINE_WIDTH) throw new SffError("Row is too long.");
     if (black) for (let i = x; i < x + run; i++) out[i >> 3] |= 0x80 >> (i & 7);
     x += run;
     if (!node.makeup) black = !black;
@@ -351,7 +351,7 @@ export function decodePages(data: Uint8Array): BilevelPage[] {
 export function validate(data: Uint8Array): number {
   const pages = pageRows(data);
   pages.forEach((rows, i) => {
-    if (rows.length === 0) throw new SffError(`Seite ${i + 1} ist leer.`);
+    if (rows.length === 0) throw new SffError(`Page ${i + 1} is empty.`);
     for (const r of rows) if (r) decodeRow(r);
   });
   return pages.length;

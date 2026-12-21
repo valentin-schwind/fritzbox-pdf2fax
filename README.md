@@ -1,73 +1,89 @@
-# PDF2Fax für FRITZ!Box
+# PDF2Fax for FRITZ!Box
 
-Plattformübergreifende Desktop-App (Windows, macOS, Linux), die PDFs über die **eigene FRITZ!Box** als Fax verschickt.
-Kein Faxgerät, kein Cloud-Dienst, keine Änderung an der Box. Open Source unter MIT-Lizenz.
+Cross-platform desktop app (Windows, macOS, Linux) that sends PDFs as fax through **your own FRITZ!Box**.
+No fax machine, no cloud service, no changes to the box. Open source under the MIT license.
 
-![Hauptfenster](docs/screenshot.png)
+![Main window](docs/screenshot.png)
 
-## Funktionen
+## Features
 
-- Formular wie in der FRITZ!Box-Oberfläche „Fax senden“: Telefonbuch, An, Faxnummer, Absender, senden mit, Datum, Betreff, Text
-- PDF-Dropzone (auch PNG/JPG, mehrere Dateien werden aneinandergehängt) mit Seitenvorschau
-- **Faxansicht**: zeigt jede Seite genau so, wie sie beim Empfänger ankommt (schwarz-weiß, Fax-Auflösung)
-- Deckblatt mit Betreff und Text (wird automatisch erzeugt, abschaltbar)
-- Darstellung „Text (scharf)“ oder „Foto (gerastert)“ für Bilder und Scans
-- Telefonbuch und Faxnummern werden aus der FRITZ!Box gelesen
-- Zwei-Faktor-Bestätigung der FRITZ!Box (Taste an der Box, `*1<code>` am Telefon oder Authenticator-App)
-- Fortschritt und Ergebnis der Übertragung, Fehlercode der Box bei Fehlschlag
-- Kennwort wird mit dem Schlüsselbund des Betriebssystems verschlüsselt gespeichert
+- Form like the “Send fax” page of the FRITZ!Box: phone book, recipient, fax number, sender, sending number, date, subject, message
+- Drop zone for PDFs (also PNG/JPG, several files are joined) with page preview
+- **Fax view**: shows every page exactly as it arrives at the recipient (black and white, fax resolution)
+- Cover page with subject and message (created automatically, can be switched off)
+- Rendering as “Text (sharp)” or “Photo (dithered)” for pictures and scans
+- Phone books and fax numbers are read from the FRITZ!Box
+- Two-factor confirmation of the FRITZ!Box (button on the box, `*1<code>` on a phone, or authenticator app)
+- Progress and result of the transmission, with the error code of the box if it fails
+- The password is stored encrypted with the keychain of the operating system
+- **English and German** user interface
 
-## Voraussetzungen an der FRITZ!Box
+![Fax view](docs/screenshot-fax-view.png)
 
-1. **Faxfunktion einrichten:** *Telefonie › Telefoniegeräte › Neues Gerät einrichten › Faxfunktion* (integriertes Fax) und eine Faxnummer zuweisen.
-2. **Benutzer mit Recht** „Sprachnachrichten, Faxnachrichten, FRITZ!App Fon und Anrufliste“ (*System › FRITZ!Box-Benutzer*). Der normale Admin-Benutzer hat das Recht.
-3. In der App unter **Einstellungen** Adresse (Standard `http://fritz.box`), Benutzer und Kennwort eintragen.
+## FRITZ!Box requirements
 
-Faxe an manche Nummern (z. B. ins Ausland oder ohne Vorwahl) muss die FRITZ!Box zusätzlich bestätigen lassen. Die App zeigt dann an, was zu tun ist.
+The German menu names are given in parentheses.
 
-## Wie es funktioniert
+1. **Set up the fax function:** *Telephony › Telephony Devices › Configure New Device › Fax function*
+   (*Telefonie › Telefoniegeräte › Neues Gerät einrichten › Faxfunktion*, integrated fax) and assign a fax number.
+2. **A user with the permission** for voice messages, fax messages, FRITZ!App Fon and the call list
+   („Sprachnachrichten, Faxnachrichten, FRITZ!App Fon und Anrufliste“) under *System › FRITZ!Box Users* (*System › FRITZ!Box-Benutzer*).
+   The regular admin user has it.
+3. Enter the address (default `http://fritz.box`), username and password in the app under **Settings**.
 
-AVM bietet keine offizielle Fax-Schnittstelle (TR-064 und die REST-API haben keine Sende-Aktion, CAPI über TCP ist ab Werk aus).
-Die App spricht deshalb dasselbe Protokoll wie die Weboberfläche der Box (`fon_devices/fax_send.lua`):
+For some numbers (e.g. abroad or without an area code) the FRITZ!Box asks for an additional confirmation. The app then shows what to do.
 
-1. Anmeldung über `login_sid.lua` (PBKDF2, MD5 für ältere Boxen)
-2. Faxnummern, Absender und Telefonbuch aus der Faxseite lesen
-3. Vorabprüfung der Zielnummer, bei Bedarf Zwei-Faktor-Bestätigung über `twofactor.lua`
-4. Die Seiten werden lokal mit pdf.js gerendert, in 1728 × 2287 Bildpunkte (A4, Feinmodus) schwarz-weiß umgewandelt,
-   als SFF-Dokument (ITU-T T.4, Modified Huffman) kodiert und an `/cgi-bin/firmwarecfg` hochgeladen
-5. Der Sendestatus wird abgefragt, bis die Box das Ergebnis meldet
+## Language
 
-Die Weboberfläche der Box erlaubt nur ein Bild pro Fax; das Upload-Format selbst nimmt beliebig viele Seiten, deshalb gehen hier ganze PDFs.
+The app starts in German on a German system and in English everywhere else. You can change this at any time under **Settings › Language / Sprache**.
+The labels on the cover page use the same language. Error messages and names that come from the FRITZ!Box itself appear in the language of the box.
 
-Die Protokolldetails stammen aus der sorgfältigen Dokumentation des MIT-lizenzierten Projekts
-[fritzfax4u](https://github.com/c0decave/fritzfax4u) (gemessen an einer FRITZ!Box 7590 mit FRITZ!OS 8.25). Danke!
+All texts are in [`src/core/i18n.ts`](src/core/i18n.ts). Another language only needs one more block there.
 
-> Hinweis: Das ist eine inoffizielle Schnittstelle. Ein FRITZ!OS-Update kann sie ändern. Nicht mit AVM verbunden.
+## How it works
 
-## Entwickeln
+AVM offers no official fax interface (TR-064 and the REST API have no send action, CAPI over TCP is off by default).
+The app therefore speaks the same protocol as the web interface of the box (`fon_devices/fax_send.lua`):
+
+1. Log in through `login_sid.lua` (PBKDF2, MD5 for older boxes)
+2. Read fax numbers, sender and phone books from the fax page
+3. Precheck of the destination number, with two-factor confirmation through `twofactor.lua` if needed
+4. The pages are rendered locally with pdf.js, converted to black and white at 1728 × 2287 pixels (A4, fine mode),
+   encoded as an SFF document (ITU-T T.4, Modified Huffman) and uploaded to `/cgi-bin/firmwarecfg`
+5. The transmission status is polled until the box reports the result
+
+The web interface of the box allows only one picture per fax. The upload format itself takes any number of pages, which is why whole PDFs work here.
+
+The protocol details come from the careful documentation of the MIT-licensed project
+[fritzfax4u](https://github.com/c0decave/fritzfax4u) (measured on a FRITZ!Box 7590 with FRITZ!OS 8.25). Thank you!
+
+> Note: this is an unofficial interface. A FRITZ!OS update can change it. Not affiliated with AVM.
+
+## Development
 
 ```bash
 npm install
-npm start          # baut und startet die App
-npm test           # Unit-Tests (SFF-Kodierung, Box-Client gegen eine simulierte FRITZ!Box)
-npm run e2e        # startet die echte App gegen die simulierte Box (unter Linux mit xvfb-run)
-npm run dist       # Installationspakete für das aktuelle Betriebssystem nach release/
+npm start          # builds and starts the app
+npm test           # unit tests (SFF encoding, box client against a simulated FRITZ!Box, translations)
+npm run e2e        # starts the real app against the simulated box (on Linux with xvfb-run)
+npm run dist       # installers for the current operating system in release/
 ```
 
-Aufbau:
+Structure:
 
-| Pfad | Inhalt |
+| Path | Content |
 |---|---|
-| `src/core/sff.ts` | SFF-/Modified-Huffman-Encoder und -Decoder |
-| `src/core/raster.ts` | Umwandlung in Schwarz-Weiß (Schwelle oder Floyd–Steinberg) |
-| `src/core/fritzbox.ts` | Anmeldung, Faxseite, Vorabprüfung, 2FA, Upload, Statusabfrage |
-| `src/main/` | Electron-Hauptprozess, Einstellungen |
-| `src/renderer/` | Oberfläche, PDF-Rendering mit pdf.js, Deckblatt |
-| `test/mockbox.ts` | Simulierte FRITZ!Box für Tests |
+| `src/core/sff.ts` | SFF / Modified Huffman encoder and decoder |
+| `src/core/raster.ts` | Conversion to black and white (threshold or Floyd–Steinberg) |
+| `src/core/fritzbox.ts` | Login, fax page, precheck, 2FA, upload, status polling |
+| `src/core/i18n.ts` | English and German texts |
+| `src/main/` | Electron main process, settings |
+| `src/renderer/` | User interface, PDF rendering with pdf.js, cover page |
+| `test/mockbox.ts` | Simulated FRITZ!Box for tests |
 
-Installationspakete für alle drei Systeme baut GitHub Actions beim Pushen eines Tags `v*` (oder manuell über „Run workflow“).
+GitHub Actions builds the installers for all three systems when a tag `v*` is pushed (or manually with “Run workflow”).
 
-## Lizenz
+## License
 
-MIT, siehe [LICENSE](LICENSE). Verwendete Bibliotheken: Electron (MIT), pdf.js (Apache-2.0).
-FRITZ! und FRITZ!Box sind Marken der AVM GmbH bzw. FRITZ! GmbH.
+MIT, see [LICENSE](LICENSE). Libraries used: Electron (MIT), pdf.js (Apache-2.0).
+FRITZ! and FRITZ!Box are trademarks of AVM GmbH / FRITZ! GmbH.

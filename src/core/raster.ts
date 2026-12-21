@@ -29,7 +29,7 @@ export function toBilevel(
   threshold = 160,
 ): BilevelPage {
   if (rgba.length !== LINE_WIDTH * height * 4) {
-    throw new Error(`Bitmap muss ${LINE_WIDTH} × ${height} Pixel groß sein.`);
+    throw new Error(`Bitmap must be ${LINE_WIDTH} × ${height} pixels.`);
   }
   const out = new Uint8Array(ROW_BYTES * height);
   if (mode === "text") {
