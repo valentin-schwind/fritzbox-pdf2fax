@@ -5,6 +5,11 @@ Kein Faxgerät, kein Cloud-Dienst, keine Änderung an der Box. Open Source unter
 
 ![Hauptfenster](docs/screenshot.png)
 
+## Download
+
+Ready-made apps for Windows, macOS and Linux are on the [releases page](https://github.com/valentin-schwind/fritzbox-pdf2fax/releases). No programming tools needed.
+The [installation guide](docs/INSTALL.md) says which file to pick and how to get past the security warning on first start.
+
 ## Funktionen
 
 - Formular wie in der FRITZ!Box-Oberfläche „Fax senden“: Telefonbuch, An, Faxnummer, Absender, senden mit, Datum, Betreff, Text
@@ -65,7 +70,7 @@ Aufbau:
 | `src/renderer/` | Oberfläche, PDF-Rendering mit pdf.js, Deckblatt |
 | `test/mockbox.ts` | Simulierte FRITZ!Box für Tests |
 
-Installationspakete für alle drei Systeme baut GitHub Actions beim Pushen eines Tags `v*` (oder manuell über „Run workflow“).
+Releases: pushing a tag `v*` that matches the version in `package.json` builds the packages for all three systems, tests them and puts them into a **draft** release. Nothing is public until you publish the draft on GitHub.
 
 ## Lizenz
 

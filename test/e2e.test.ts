@@ -27,8 +27,11 @@ beforeAll(async () => {
   );
   fs.mkdirSync(shots, { recursive: true });
   app = await _electron.launch({
-    executablePath: require("electron") as string,
-    args: [".", "--no-sandbox"],
+    // PDF2FAX_APP points at a packaged app, so the same test can check the finished downloads
+    executablePath: process.env.PDF2FAX_APP ?? (require("electron") as string),
+    args: process.env.PDF2FAX_APP ? [] : [".", "--no-sandbox"],
+    // users start the finished app with the sandbox on (Chromium refuses that only for root)
+    chromiumSandbox: Boolean(process.env.PDF2FAX_APP) && process.getuid?.() !== 0,
     env: { ...process.env, PDF2FAX_USER_DATA: userData },
   });
   page = await app.firstWindow();

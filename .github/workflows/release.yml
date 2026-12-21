@@ -1,0 +1,105 @@
+name: Release
+
+# Builds the downloads for Windows, macOS and Linux and runs the end-to-end test on each packaged app.
+# On a tag v* they also go into a draft release, which stays private until someone publishes it.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build/**
+      - package.json
+      - package-lock.json
+      - scripts/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm run dist -- --publish never
+
+      - name: Install the app silently (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process release/PDF2Fax-Windows-Setup.exe -ArgumentList /S -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter PDF2Fax.exe | Select-Object -First 1
+          if (-not $exe) { throw "PDF2Fax.exe was not installed" }
+          "PDF2FAX_APP=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Copy the app out of the disk image (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach release/PDF2Fax-macOS.dmg -mountpoint /tmp/dmg -nobrowse
+          cp -R /tmp/dmg/PDF2Fax.app /Applications/
+          hdiutil detach /tmp/dmg
+          codesign --verify --deep --strict --verbose=2 /Applications/PDF2Fax.app
+          lipo -archs /Applications/PDF2Fax.app/Contents/MacOS/PDF2Fax
+          echo "PDF2FAX_APP=/Applications/PDF2Fax.app/Contents/MacOS/PDF2Fax" >> "$GITHUB_ENV"
+      - name: Install the package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./release/PDF2Fax-Linux.deb
+          echo "PDF2FAX_APP=/opt/PDF2Fax/fritzbox-pdf2fax" >> "$GITHUB_ENV"
+
+      - name: Test the installed app
+        if: runner.os != 'Linux'
+        run: npx vitest run test/e2e.test.ts
+      - name: Test the installed app and the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a npx vitest run test/e2e.test.ts
+          PDF2FAX_APP="$PWD/release/PDF2Fax-Linux.AppImage" xvfb-run -a npx vitest run test/e2e.test.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDF2Fax-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            release/PDF2Fax-*.exe
+            release/PDF2Fax-*.dmg
+            release/PDF2Fax-*.AppImage
+            release/PDF2Fax-*.deb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ runner.os }}
+          path: test-results/
+
+  draft-release:
+    needs: package
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PDF2Fax-*
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --draft \
+            --title "PDF2Fax ${GITHUB_REF_NAME#v}" --generate-notes --notes-file .github/release-notes.md

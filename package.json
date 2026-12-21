@@ -53,24 +53,64 @@
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
       ],
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "PDF2Fax-macOS.${ext}"
     },
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "linux": {
       "target": [
-        "AppImage",
-        "deb"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
-      "category": "Office"
+      "category": "Office",
+      "maintainer": "Valentin Schwind <912583+valentin-schwind@users.noreply.github.com>",
+      "artifactName": "PDF2Fax-Linux.${ext}",
+      "syncDesktopName": true
     },
-    "publish": null
-  }
+    "publish": null,
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "nsis": {
+      "artifactName": "PDF2Fax-Windows-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "PDF2Fax-Windows-Portable.${ext}"
+    }
+  },
+  "desktopName": "fritzbox-pdf2fax.desktop"
 }
