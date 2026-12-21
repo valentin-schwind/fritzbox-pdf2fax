@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+    />
+    <title>PDF2Fax für FRITZ!Box</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 13h8M9 16h8M9 10h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>Fax senden</span>
+      </div>
+      <div class="conn">
+        <span id="connDot" class="dot"></span>
+        <span id="connText">Nicht verbunden</span>
+        <button id="btnSettings" class="ghost">Einstellungen</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="form card">
+        <div class="grid">
+          <label for="phonebook">Telefonbuch</label>
+          <select id="phonebook"><option value="manu">Manuelle Eingabe</option></select>
+
+          <label for="to">An</label>
+          <input id="to" list="toList" autocomplete="off" placeholder="Name des Empfängers" />
+          <datalist id="toList"></datalist>
+
+          <label for="faxnumber">Faxnummer</label>
+          <input id="faxnumber" inputmode="tel" autocomplete="off" placeholder="z. B. 030 1234567" />
+
+          <label for="sender">Absender</label>
+          <textarea id="sender" rows="3" placeholder="Name und Anschrift"></textarea>
+
+          <label for="sendWith">senden mit</label>
+          <select id="sendWith"><option value="">– erst verbinden –</option></select>
+
+          <label for="date">Datum</label>
+          <input id="date" disabled />
+        </div>
+        <hr />
+        <div class="grid">
+          <label for="subject">Betreff</label>
+          <input id="subject" autocomplete="off" />
+
+          <label for="text">Text</label>
+          <textarea id="text" rows="9" placeholder="Nachricht für das Deckblatt (optional)"></textarea>
+
+          <span></span>
+          <div class="options">
+            <label class="check"><input type="checkbox" id="cover" checked /> Deckblatt mit Betreff und Text voranstellen</label>
+            <label class="check">
+              Darstellung
+              <select id="mode">
+                <option value="text">Text (scharf)</option>
+                <option value="photo">Foto (gerastert)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="actions">
+          <span id="summary" class="muted"></span>
+          <button id="btnSend" class="primary" disabled>Fax senden</button>
+        </div>
+      </section>
+
+      <section class="docs card">
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div><strong>PDF hierher ziehen</strong> oder <a href="#" id="pick">Datei auswählen</a></div>
+          <div class="muted small">PDF, PNG oder JPG · mehrere Dateien werden hintereinander gehängt</div>
+        </div>
+        <div class="previewbar">
+          <div class="files" id="files"></div>
+          <div class="seg" role="tablist">
+            <button id="viewOrig" class="on" role="tab">Original</button>
+            <button id="viewFax" role="tab">Faxansicht</button>
+          </div>
+        </div>
+        <div id="pages" class="pages"><div class="empty muted">Noch kein Dokument. Ohne PDF wird nur das Deckblatt gesendet.</div></div>
+      </section>
+    </main>
+
+    <div id="lightbox" class="lightbox hidden"><img id="lightboxImg" alt="Seitenvorschau" /></div>
+
+    <dialog id="settings">
+      <form method="dialog" class="dlg">
+        <h2>FRITZ!Box verbinden</h2>
+        <label>Adresse <input id="setUrl" placeholder="http://fritz.box" /></label>
+        <label>Benutzername <input id="setUser" placeholder="leer = zuletzt angemeldeter Benutzer" /></label>
+        <label>Kennwort <input id="setPass" type="password" placeholder="••••••" /></label>
+        <p class="muted small">
+          Der Benutzer braucht in der FRITZ!Box das Recht „Sprachnachrichten, Faxnachrichten, FRITZ!App Fon und Anrufliste“.
+          Das Kennwort wird mit dem Schlüsselbund des Betriebssystems verschlüsselt gespeichert.
+        </p>
+        <div id="certBox" class="cert hidden">
+          <strong>Zertifikat der FRITZ!Box bestätigen</strong>
+          <code id="certFp"></code>
+          <label class="check"><input type="checkbox" id="certOk" /> Fingerabdruck stimmt mit der FRITZ!Box überein</label>
+        </div>
+        <p id="setMsg" class="msg"></p>
+        <div class="row">
+          <button value="cancel" class="ghost" formnovalidate>Schließen</button>
+          <button id="btnConnect" class="primary" value="default">Speichern und verbinden</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="progress">
+      <div class="dlg">
+        <h2 id="progTitle">Fax wird gesendet</h2>
+        <ol id="progSteps" class="steps"></ol>
+        <div id="tfa" class="tfa hidden">
+          <strong>Bestätigung an der FRITZ!Box nötig</strong>
+          <p id="tfaText"></p>
+          <div id="tfaTotp" class="row hidden">
+            <input id="tfaCode" inputmode="numeric" placeholder="Code aus der Authenticator-App" />
+            <button id="tfaSubmit" class="ghost">Code senden</button>
+          </div>
+        </div>
+        <div class="bar"><div id="progBar"></div></div>
+        <p id="progMsg" class="msg"></p>
+        <div class="row">
+          <button id="progCancel" class="ghost">Abbrechen</button>
+          <button id="progClose" class="primary hidden">Schließen</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="renderer.js"></script>
+  </body>
+</html>

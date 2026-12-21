@@ -1,0 +1,76 @@
+{
+  "name": "fritzbox-pdf2fax",
+  "version": "0.1.0",
+  "description": "PDFs per Fax über die eigene FRITZ!Box senden – plattformübergreifende Desktop-App",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run test/sff.test.ts test/fritzbox.test.ts",
+    "e2e": "node scripts/build.mjs && vitest run test/e2e.test.ts",
+    "dist": "node scripts/build.mjs --prod && electron-builder"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/valentin-schwind/fritzbox-pdf2fax.git"
+  },
+  "keywords": [
+    "fritzbox",
+    "fax",
+    "pdf",
+    "electron",
+    "avm"
+  ],
+  "author": "Valentin Schwind",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/valentin-schwind/fritzbox-pdf2fax/issues"
+  },
+  "homepage": "https://github.com/valentin-schwind/fritzbox-pdf2fax#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "productName": "PDF2Fax",
+  "build": {
+    "appId": "de.vali.pdf2fax",
+    "productName": "PDF2Fax",
+    "files": [
+      "dist/**/*",
+      "!dist/**/*.map",
+      "package.json",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office"
+    },
+    "publish": null
+  }
+}
