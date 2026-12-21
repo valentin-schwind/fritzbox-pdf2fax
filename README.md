@@ -38,6 +38,8 @@ For some numbers (e.g. abroad or without an area code) the FRITZ!Box asks for an
 The app starts in German on a German system and in English everywhere else. You can change this at any time under **Settings › Language / Sprache**.
 The labels on the cover page use the same language. Error messages and names that come from the FRITZ!Box itself appear in the language of the box.
 
+![German user interface](docs/screenshot-german.png)
+
 All texts are in [`src/core/i18n.ts`](src/core/i18n.ts). Another language only needs one more block there.
 
 ## How it works
