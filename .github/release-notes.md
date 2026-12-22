@@ -1,3 +1,5 @@
+PDF2Fax sends PDFs as fax through your own FRITZ!Box. This is the first version. It has been tested with a simulated FRITZ!Box only, so please [report](https://github.com/valentin-schwind/fritzbox-pdf2fax/issues) whether it works with yours.
+
 ## Which file do I need?
 
 | Your computer | File |

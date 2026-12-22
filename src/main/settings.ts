@@ -1,6 +1,7 @@
 import { app, safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import type { Locale } from "../core/i18n";
 
 export interface Settings {
   url: string;
@@ -13,6 +14,8 @@ export interface Settings {
   senderNumber?: string;
   rasterMode?: "text" | "photo";
   coverPage?: boolean;
+  /** Unset = follow the operating system. */
+  language?: Locale;
 }
 
 const DEFAULTS: Settings = { url: "http://fritz.box", username: "", coverPage: true, rasterMode: "text" };

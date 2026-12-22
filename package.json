@@ -1,13 +1,13 @@
 {
   "name": "fritzbox-pdf2fax",
   "version": "0.1.0",
-  "description": "PDFs per Fax über die eigene FRITZ!Box senden – plattformübergreifende Desktop-App",
+  "description": "Cross-platform desktop app that sends PDFs as fax through your own FRITZ!Box",
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && electron .",
     "typecheck": "tsc -p .",
-    "test": "vitest run test/sff.test.ts test/fritzbox.test.ts",
+    "test": "vitest run test/sff.test.ts test/fritzbox.test.ts test/i18n.test.ts",
     "e2e": "node scripts/build.mjs && vitest run test/e2e.test.ts",
     "dist": "node scripts/build.mjs --prod && electron-builder"
   },

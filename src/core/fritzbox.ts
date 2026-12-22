@@ -18,6 +18,7 @@ import { createHash, pbkdf2Sync, randomUUID } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 import type { TLSSocket } from "node:tls";
+import { msg } from "./i18n";
 import { validate } from "./sff";
 
 export const ZERO_SID = "0000000000000000";
@@ -71,7 +72,7 @@ export function challengeResponse(challenge: string, password: string): string {
 export function normalizeUrl(given: string): string {
   const s = (given || "").trim() || "http://fritz.box";
   const u = new URL(s.includes("://") ? s : `http://${s}`);
-  if (u.protocol !== "http:" && u.protocol !== "https:") throw new BoxError(`Ungültige Adresse: ${given}`, "url");
+  if (u.protocol !== "http:" && u.protocol !== "https:") throw new BoxError(msg().errUrl(given), "url");
   return `${u.protocol}//${u.host}`;
 }
 
@@ -161,10 +162,7 @@ function toEntries(list: unknown): PhonebookEntry[] {
 export function parseFaxPage(page: string): FaxInfo {
   const mode = page.match(/var g_mode\s*=\s*"([^"]*)"/);
   if (!mode) {
-    throw new BoxError(
-      "Die Faxseite der FRITZ!Box sieht anders aus als erwartet (nicht angemeldet oder FRITZ!OS nicht unterstützt).",
-      "protocol",
-    );
+    throw new BoxError(msg().errFaxPage, "protocol");
   }
   const sender = page.match(/name="from1"[^>]*>([^<]*)<\/textarea>/);
   const tfa = page.match(/var tfaNeeded\s*=\s*(true|false)/);
@@ -181,11 +179,11 @@ export function parseFaxPage(page: string): FaxInfo {
   const phonebooks: Phonebook[] = [];
   if (pbe && typeof pbe === "object" && !Array.isArray(pbe)) {
     for (const [id, list] of Object.entries(pbe as Record<string, unknown>)) {
-      const name = books.find((b) => b.value === id)?.label ?? `Telefonbuch ${id}`;
+      const name = books.find((b) => b.value === id)?.label ?? `${msg().phonebook} ${id}`;
       phonebooks.push({ id, name, entries: toEntries(list) });
     }
   } else if (Array.isArray(pbe)) {
-    phonebooks.push({ id: "0", name: books[0]?.label ?? "Telefonbuch", entries: toEntries(pbe) });
+    phonebooks.push({ id: "0", name: books[0]?.label ?? msg().phonebook, entries: toEntries(pbe) });
   }
   return {
     configured: mode[1] === "fax_write" || mode[1] === "fax_progress",
@@ -205,18 +203,22 @@ export function parseUploadAnswer(page: string): string | null {
   const found = [...text.matchAll(/\(([^()]*)\)/g)]
     .map((m) => m[1].trim())
     .filter((s) => s && !s.includes("postUpload"));
-  return found.length ? htmlUnescape(found[found.length - 1]) : "unbekannter Fehler";
+  return found.length ? htmlUnescape(found[found.length - 1]) : msg().errUnknownReason;
 }
 
-export const STATUS_TEXT: Record<number, string> = {
-  [-1]: "nicht verfügbar",
-  0: "nicht verfügbar",
-  1: "fertig",
-  2: "wird vorbereitet",
-  3: "wählt",
-  4: "überträgt",
-  5: "fertig",
-};
+function statusText(status: number): string | undefined {
+  const m = msg();
+  const texts: Record<number, string> = {
+    [-1]: m.statusUnavailable,
+    0: m.statusUnavailable,
+    1: m.statusDone,
+    2: m.statusPreparing,
+    3: m.statusDialing,
+    4: m.statusTransmitting,
+    5: m.statusDone,
+  };
+  return texts[status];
+}
 
 export interface FaxStatus {
   status: number;
@@ -274,8 +276,8 @@ export function nodeTransport(timeoutMs = 30000): Transport {
           });
         },
       );
-      req.on("timeout", () => req.destroy(new Error("Zeitüberschreitung")));
-      req.on("error", (e) => reject(new BoxError(`FRITZ!Box nicht erreichbar (${url.host}): ${e.message}`, "connect")));
+      req.on("timeout", () => req.destroy(new Error(msg().errTimeout)));
+      req.on("error", (e) => reject(new BoxError(msg().errUnreachable(url.host, e.message), "connect")));
       if (body) req.write(body);
       req.end();
     });
@@ -320,10 +322,7 @@ export class BoxClient {
     if (url.protocol === "https:" && res.fingerprint) {
       this.seenFingerprint = res.fingerprint;
       if (this.certFingerprint && res.fingerprint !== this.certFingerprint) {
-        throw new BoxError(
-          `Das Zertifikat der FRITZ!Box hat sich geändert (${res.fingerprint}). Bitte in den Einstellungen neu bestätigen.`,
-          "cert",
-        );
+        throw new BoxError(msg().errCertChanged(res.fingerprint), "cert");
       }
     }
     return res;
@@ -332,7 +331,7 @@ export class BoxClient {
   async login(): Promise<string> {
     const first = (await this.raw("GET", "/login_sid.lua", { params: { version: "2" } })).body.toString();
     const block = Number(xmlText(first, "BlockTime") || 0);
-    if (block > 0) throw new BoxError(`Die FRITZ!Box sperrt Anmeldungen noch ${block} Sekunden.`, "blocked");
+    if (block > 0) throw new BoxError(msg().errBlocked(block), "blocked");
     if (!this.username) {
       const last = first.match(/<User last="1">([^<]*)<\/User>/);
       const any = first.match(/<User[^>]*>([^<]*)<\/User>/);
@@ -348,10 +347,7 @@ export class BoxClient {
     const sid = xmlText(second, "SID") || ZERO_SID;
     if (sid === ZERO_SID) {
       const wait = Number(xmlText(second, "BlockTime") || 0);
-      throw new BoxError(
-        `Anmeldung fehlgeschlagen. Benutzername oder Kennwort falsch${wait ? ` (nächster Versuch in ${wait} s)` : ""}.`,
-        "login",
-      );
+      throw new BoxError(msg().errLogin(wait), "login");
     }
     this.sid = sid;
     return sid;
@@ -377,7 +373,7 @@ export class BoxClient {
     if (BoxClient.isLoginRedirect(res)) {
       await this.login();
       res = await send(this.sid!);
-      if (BoxClient.isLoginRedirect(res)) throw new BoxError("Die FRITZ!Box lehnt die Sitzung ab.", "session");
+      if (BoxClient.isLoginRedirect(res)) throw new BoxError(msg().errSession, "session");
     }
     return res;
   }
@@ -398,7 +394,7 @@ export class BoxClient {
     try {
       return JSON.parse(r.body.toString());
     } catch {
-      throw new BoxError(`Unerwartete Antwort der FRITZ!Box: ${r.body.toString().slice(0, 200)}`, "protocol");
+      throw new BoxError(msg().errAnswer(r.body.toString().slice(0, 200)), "protocol");
     }
   }
 
@@ -406,7 +402,7 @@ export class BoxClient {
 
   async faxInfo(): Promise<FaxInfo> {
     const r = await this.get(FAX_PAGE);
-    if (r.status !== 200) throw new BoxError(`Faxseite antwortet mit HTTP ${r.status}.`, "protocol");
+    if (r.status !== 200) throw new BoxError(msg().errFaxPageHttp(r.status), "protocol");
     return parseFaxPage(r.body.toString());
   }
 
@@ -415,10 +411,10 @@ export class BoxClient {
     const a = BoxClient.json(await this.post(FAX_PAGE, { btn_send: "", dest_num: dest, from1: senderName }));
     const d = a?.data ?? {};
     if (d.btn_send === "valerror") {
-      const alert = d.valerror?.alert || "Die FRITZ!Box hat die Eingaben abgelehnt.";
+      const alert = d.valerror?.alert || msg().errInput;
       throw new BoxError(htmlUnescape(String(alert)), "validation");
     }
-    if (d.btn_send !== "ok") throw new BoxError(`Unerwartete Antwort: ${JSON.stringify(a)}`, "protocol");
+    if (d.btn_send !== "ok") throw new BoxError(msg().errAnswer(JSON.stringify(a)), "protocol");
     return Boolean(d.needs2FA);
   }
 
@@ -427,7 +423,7 @@ export class BoxClient {
     const status = Number(d.status ?? -1);
     return {
       status,
-      statusText: STATUS_TEXT[status] ?? String(d.status_text ?? "?"),
+      statusText: statusText(status) ?? String(d.status_text ?? "?"),
       progress: Number(d.progress ?? 0),
       reason: Number(d.reason ?? 0),
     };
@@ -441,11 +437,11 @@ export class BoxClient {
       ["NumSrc", src],
       ["FaxUploadFile", Buffer.from(sff).toString("base64")],
     ]);
-    if (r.status !== 200) throw new BoxError(`Upload antwortet mit HTTP ${r.status}.`, "protocol");
+    if (r.status !== 200) throw new BoxError(msg().errUploadHttp(r.status), "protocol");
     const problem = parseUploadAnswer(r.body.toString());
     if (problem === null) return;
     if (problem.includes("bestätigt")) throw new BoxError(problem, "2fa");
-    throw new BoxError(`Die FRITZ!Box hat das Fax abgelehnt: ${problem}`, "rejected");
+    throw new BoxError(msg().errRejected(problem), "rejected");
   }
 
   // --- second factor -------------------------------------------------------------------
@@ -455,13 +451,13 @@ export class BoxClient {
     const state = String(a?.state ?? "");
     if (state.startsWith("starterror")) {
       const code = state.split(";")[1];
-      const msg =
+      const text =
         code === "91"
-          ? "Eine andere Sitzung bestätigt gerade eine Aktion."
+          ? msg().errTfaOtherSession
           : code === "92"
-            ? "Zu viele Versuche, die FRITZ!Box sperrt die Bestätigung vorerst."
-            : `Bestätigung konnte nicht gestartet werden (Fehler ${code}).`;
-      throw new BoxError(msg, "2fa");
+            ? msg().errTfaTooMany
+            : msg().errTfaStart(code);
+      throw new BoxError(text, "2fa");
     }
     const [methods, code] = state.split(";");
     const ga = a?.googleauth ?? {};
@@ -515,13 +511,13 @@ export async function sendFax(
   const pollMs = opts.pollMs ?? 1500;
   const aborted = () => opts.signal?.aborted;
   const dest = cleanNumber(job.dest);
-  if (!dest) throw new BoxError("Bitte eine Faxnummer angeben.", "validation");
+  if (!dest) throw new BoxError(msg().errNoNumber, "validation");
 
-  onEvent({ type: "step", text: "Prüfe Verbindung zur FRITZ!Box …" });
+  onEvent({ type: "step", text: msg().stepConnection });
   const before = await box.status();
-  if (isActive(before.status)) throw new BoxError("Die FRITZ!Box sendet gerade schon ein Fax.", "busy");
+  if (isActive(before.status)) throw new BoxError(msg().errBoxBusy, "busy");
 
-  onEvent({ type: "step", text: "Prüfe Faxnummer …" });
+  onEvent({ type: "step", text: msg().stepNumber });
   const needs2fa = await box.precheck(dest, job.senderName);
   if (needs2fa) {
     const challenge = await box.tfaStart();
@@ -530,26 +526,26 @@ export async function sendFax(
     for (;;) {
       if (aborted()) {
         await box.tfaCancel().catch(() => undefined);
-        throw new BoxError("Abgebrochen.", "cancelled");
+        throw new BoxError(msg().errCancelled, "cancelled");
       }
       const p = await box.tfaPoll();
       if (p.done) {
-        if (!p.active) throw new BoxError("Die FRITZ!Box hat die Bestätigung abgelehnt.", "2fa");
+        if (!p.active) throw new BoxError(msg().errTfaDenied, "2fa");
         break;
       }
       if (Date.now() > deadline) {
         await box.tfaCancel().catch(() => undefined);
-        throw new BoxError("Die Bestätigung an der FRITZ!Box kam nicht rechtzeitig.", "2fa");
+        throw new BoxError(msg().errTfaTimeout, "2fa");
       }
       await sleep(1000);
     }
   }
 
-  if (aborted()) throw new BoxError("Abgebrochen.", "cancelled");
-  onEvent({ type: "step", text: `Übertrage ${job.pages} Seite(n) an die FRITZ!Box …` });
+  if (aborted()) throw new BoxError(msg().errCancelled, "cancelled");
+  onEvent({ type: "step", text: msg().stepUpload(job.pages) });
   await box.upload(job.sff, dest, job.src);
 
-  onEvent({ type: "step", text: "Fax wird gesendet …" });
+  onEvent({ type: "step", text: msg().stepSending });
   const start = Date.now();
   const startTimeout = opts.startTimeoutMs ?? 60000;
   // about 30 s per page plus dialing; the box ends a stuck call by itself after several minutes
@@ -561,21 +557,18 @@ export async function sendFax(
     if (isActive(st.status)) seenActive = true;
     else if (seenActive && isFinished(st.status)) {
       if (st.reason) {
-        throw new BoxError(
-          `Fax nicht zugestellt (Fehlercode 0x${st.reason.toString(16).toUpperCase().padStart(4, "0")}).`,
-          "failed",
-        );
+        throw new BoxError(msg().errNotDelivered(`0x${st.reason.toString(16).toUpperCase().padStart(4, "0")}`), "failed");
       }
       onEvent({ type: "done", status: st });
       return st;
-    } else if (seenActive) throw new BoxError("Faxversand auf der FRITZ!Box nicht verfügbar.", "failed");
+    } else if (seenActive) throw new BoxError(msg().errSendUnavailable, "failed");
     const elapsed = Date.now() - start;
-    if (!seenActive && elapsed > startTimeout) throw new BoxError("Die FRITZ!Box hat den Versand nicht begonnen.", "failed");
+    if (!seenActive && elapsed > startTimeout) throw new BoxError(msg().errNotStarted, "failed");
     if (elapsed > budget) {
-      throw new BoxError("Kein Ergebnis von der FRITZ!Box. Bitte im Faxjournal der Box nachsehen.", "unknown");
+      throw new BoxError(msg().errNoResult, "unknown");
     }
     if (aborted()) {
-      throw new BoxError("Nicht mehr beobachtet. Die FRITZ!Box sendet das Fax eventuell trotzdem.", "cancelled");
+      throw new BoxError(msg().errUnwatched, "cancelled");
     }
     await sleep(pollMs);
   }
