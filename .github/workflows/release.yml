@@ -1,10 +1,11 @@
 name: Release
 
 # Builds the downloads for Windows, macOS and Linux and runs the end-to-end test on each packaged app.
-# On a tag v* they also go into a draft release, which stays private until someone publishes it.
+# On main they also go into a draft release for the version in package.json, unless that version is already
+# published. A draft stays private; publishing it on GitHub also creates the tag.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -17,8 +18,33 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      published: ${{ steps.version.outputs.published }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(jq -r .version package.json)"
+          published=false
+          # this endpoint only finds published releases
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --silent; then published=true; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          echo "$tag published: $published"
+
   package:
+    needs: version
+    if: github.ref != 'refs/heads/main' || needs.version.outputs.published == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -30,10 +56,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Check that the tag matches the app version
-        if: github.ref_type == 'tag'
-        shell: bash
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
       - run: npm run dist -- --publish never
         env:
@@ -89,8 +111,8 @@ jobs:
           path: test-results/
 
   draft-release:
-    needs: package
-    if: github.ref_type == 'tag'
+    needs: [version, package]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -103,6 +125,11 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --draft \
-            --title "PDF2Fax ${GITHUB_REF_NAME#v}" --generate-notes --notes-file .github/release-notes.md
+          # replace the draft of an earlier build of the same version, never a published release
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create "$TAG" files/* --draft --target "$GITHUB_SHA" \
+            --title "PDF2Fax ${TAG#v}" --notes-file .github/release-notes.md

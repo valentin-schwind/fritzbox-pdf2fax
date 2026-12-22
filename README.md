@@ -88,7 +88,7 @@ Structure:
 | `src/renderer/` | User interface, PDF rendering with pdf.js, cover page |
 | `test/mockbox.ts` | Simulated FRITZ!Box for tests |
 
-Releases: pushing a tag `v*` that matches the version in `package.json` builds the packages for all three systems, tests them and puts them into a **draft** release. Nothing is public until you publish the draft on GitHub.
+Releases: raise the version in `package.json` and merge to `main`. GitHub Actions then builds and tests the packages for all three systems and puts them into a **draft** release. Nothing is public until you publish the draft on GitHub.
 
 ## License
 
