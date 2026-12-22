@@ -55,8 +55,12 @@ it("connects, previews and sends a PDF", async () => {
   const formScrolls = () => page.$eval(".form", (f: HTMLElement) => f.scrollHeight > f.clientHeight);
   await page.setViewportSize({ width: 1280, height: 820 });
   expect(await formScrolls()).toBe(false);
+  // also on a low screen, e.g. 1920 × 1080 at 150 % or 175 % Windows scaling
+  await page.setViewportSize({ width: 1100, height: 600 });
+  expect(await formScrolls()).toBe(false);
+  await page.screenshot({ path: path.join(shots, "app-low-screen.png") });
   // ...and scrolls only when the window gets really small
-  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.setViewportSize({ width: 1280, height: 500 });
   expect(await formScrolls()).toBe(true);
   await page.setViewportSize({ width: 1280, height: 860 });
 
@@ -106,8 +110,10 @@ it("connects, previews and sends a PDF", async () => {
   expect(await page.textContent("#btnSend")).toBe("Fax senden");
   expect(await page.title()).toBe("PDF2Fax für FRITZ!Box");
   expect(await page.inputValue("#faxnumber")).toBe("030 1234567");
-  await page.setViewportSize({ width: 1280, height: 820 });
-  expect(await formScrolls()).toBe(false);
+  for (const [w, h] of [[1280, 820], [1100, 600]]) {
+    await page.setViewportSize({ width: w, height: h });
+    expect(await formScrolls()).toBe(false);
+  }
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.screenshot({ path: path.join(shots, "app-german.png") });
   expect(JSON.parse(fs.readFileSync(path.join(userData, "settings.json"), "utf8")).language).toBe("de");

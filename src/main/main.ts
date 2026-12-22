@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, shell } from "electron";
 import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,11 +34,14 @@ function errorPayload(e: unknown) {
 }
 
 function createWindow() {
+  // never larger than the screen: with Windows scaling above 100 % a fixed 860 px can reach
+  // past the taskbar and cut off the bottom of the form
+  const area = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
-    width: 1280,
-    height: 860,
-    minWidth: 980,
-    minHeight: 640,
+    width: Math.min(1280, area.width),
+    height: Math.min(860, area.height),
+    minWidth: Math.min(980, area.width),
+    minHeight: Math.min(560, area.height),
     title: msg().appTitle,
     backgroundColor: "#f4f6f9",
     webPreferences: {
