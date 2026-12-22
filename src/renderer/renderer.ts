@@ -425,6 +425,8 @@ function applyInfo(i: FaxInfo) {
   for (const b of i.phonebooks) el.phonebook.add(new Option(b.name, b.id));
   if (!el.sender.value.trim() && i.senderLong) el.sender.value = i.senderLong;
   updatePhonebook();
+  // sender and sending number were filled in without an input event: redraw the cover page
+  render();
 }
 
 function updatePhonebook() {
@@ -679,6 +681,7 @@ setInterval(() => (el.date.value = fmtDate()), 30000);
     const r = await connect();
     if (r.ok && s.senderNumber && [...el.sendWith.options].some((o) => o.value === s.senderNumber)) {
       el.sendWith.value = s.senderNumber;
+      render();
     }
     if (!r.ok) openSettings(r.code === "cert-unknown" ? undefined : r.message);
   } else openSettings();
