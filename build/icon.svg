@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Page being fed out of a fax machine. build/icon.png is rendered from this file. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82d6"/>
+      <stop offset="1" stop-color="#1b4f96"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="184" fill="url(#bg)"/>
+  <path d="M352 212h236l108 108v260H352z" fill="#fff"/>
+  <path d="M588 212l108 108H588z" fill="#b9d2f1"/>
+  <g fill="#1b4f96">
+    <rect x="404" y="368" width="240" height="30" rx="15"/>
+    <rect x="404" y="434" width="240" height="30" rx="15"/>
+    <rect x="404" y="500" width="150" height="30" rx="15"/>
+  </g>
+  <rect x="232" y="560" width="560" height="236" rx="52" fill="#eaf2fc"/>
+  <rect x="312" y="560" width="400" height="26" rx="13" fill="#12386d"/>
+  <rect x="304" y="668" width="250" height="40" rx="20" fill="#9dbce3"/>
+  <circle cx="696" cy="688" r="34" fill="#2fb170"/>
+</svg>

@@ -1,0 +1,116 @@
+{
+  "name": "fritzbox-pdf2fax",
+  "version": "0.1.0",
+  "description": "Cross-platform desktop app that sends PDFs as fax through your own FRITZ!Box",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run test/sff.test.ts test/fritzbox.test.ts test/i18n.test.ts",
+    "e2e": "node scripts/build.mjs && vitest run test/e2e.test.ts",
+    "dist": "node scripts/build.mjs --prod && electron-builder"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/valentin-schwind/fritzbox-pdf2fax.git"
+  },
+  "keywords": [
+    "fritzbox",
+    "fax",
+    "pdf",
+    "electron",
+    "avm"
+  ],
+  "author": "Valentin Schwind",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/valentin-schwind/fritzbox-pdf2fax/issues"
+  },
+  "homepage": "https://github.com/valentin-schwind/fritzbox-pdf2fax#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "productName": "PDF2Fax",
+  "build": {
+    "appId": "de.vali.pdf2fax",
+    "productName": "PDF2Fax",
+    "files": [
+      "dist/**/*",
+      "!dist/**/*.map",
+      "package.json",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "PDF2Fax-macOS.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Office",
+      "maintainer": "Valentin Schwind <912583+valentin-schwind@users.noreply.github.com>",
+      "artifactName": "PDF2Fax-Linux.${ext}",
+      "syncDesktopName": true
+    },
+    "publish": null,
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "nsis": {
+      "artifactName": "PDF2Fax-Windows-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "PDF2Fax-Windows-Portable.${ext}"
+    }
+  },
+  "desktopName": "fritzbox-pdf2fax.desktop"
+}
