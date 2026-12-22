@@ -34,8 +34,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .layout { flex: 1; display: grid; grid-template-columns: minmax(440px, 1fr) minmax(420px, 1.1fr); gap: 16px; padding: 16px; min-height: 0; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px; min-height: 0; }
 .form { overflow: auto; display: flex; flex-direction: column; }
-.grid { display: grid; grid-template-columns: 110px 1fr; gap: 10px 14px; align-items: center; }
+.grid { display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; align-items: center; }
 .grid > label { color: #3a4654; }
+/* the message box takes the free height, so the form fits the window without scrolling;
+   below its minimum height the form scrolls */
+.grid.grow { flex: 1 0 auto; grid-template-rows: auto minmax(72px, 1fr) auto; }
+.grid.grow textarea#text { height: 100%; }
 .grid textarea + label, .grid label[for="sender"], .grid label[for="text"] { align-self: start; padding-top: 8px; }
 input, select, textarea {
   width: 100%; padding: 8px 10px; border: 1px solid #b9c1cc; border-radius: 4px; background: #fff;
@@ -43,12 +47,12 @@ input, select, textarea {
 input:disabled { background: #f5f6f8; color: var(--muted); }
 input:focus, select:focus, textarea:focus { outline: 2px solid rgba(30,115,207,.35); border-color: var(--accent); }
 textarea { resize: vertical; }
-hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .options { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
 .check { display: flex; align-items: center; gap: 8px; }
 .check input[type="checkbox"] { width: auto; }
 .check select { width: auto; }
-.actions { margin-top: auto; padding-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.actions { margin-top: auto; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
 button { cursor: pointer; border-radius: 4px; padding: 8px 16px; border: 1px solid transparent; }
 button.primary { background: var(--accent); color: #fff; font-weight: 600; }

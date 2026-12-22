@@ -51,6 +51,26 @@ it("connects, previews and sends a PDF", async () => {
   expect(await page.textContent("#connText")).toMatch(/^Connected to .* as fritz1234$/);
   expect(await page.$$eval("#sendWith option", (o: HTMLOptionElement[]) => o.map((x) => x.value))).toEqual(["87654321", "87654322"]);
 
+  // the form fits the start size without a scrollbar (the window's inner height on Windows is about 820)
+  const formScrolls = () => page.$eval(".form", (f: HTMLElement) => f.scrollHeight > f.clientHeight);
+  await page.setViewportSize({ width: 1280, height: 820 });
+  expect(await formScrolls()).toBe(false);
+  // ...and scrolls only when the window gets really small
+  await page.setViewportSize({ width: 1280, height: 520 });
+  expect(await formScrolls()).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  // the sender filled in from the box shows on the cover preview
+  const coverSrc = () => page.$eval(".page.cover img", (i: HTMLImageElement) => i.src);
+  await page.waitForTimeout(700);
+  const withSender = await coverSrc();
+  const sender = await page.inputValue("#sender");
+  expect(sender).toContain("Vali Beispiel");
+  await page.fill("#sender", "");
+  await page.waitForTimeout(700);
+  expect(await coverSrc()).not.toBe(withSender);
+  await page.fill("#sender", sender);
+
   const pdf = fs.readFileSync("test/fixtures/sample.pdf").toString("base64");
   await page.evaluate((b64: string) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -86,6 +106,9 @@ it("connects, previews and sends a PDF", async () => {
   expect(await page.textContent("#btnSend")).toBe("Fax senden");
   expect(await page.title()).toBe("PDF2Fax für FRITZ!Box");
   expect(await page.inputValue("#faxnumber")).toBe("030 1234567");
+  await page.setViewportSize({ width: 1280, height: 820 });
+  expect(await formScrolls()).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 860 });
   await page.screenshot({ path: path.join(shots, "app-german.png") });
   expect(JSON.parse(fs.readFileSync(path.join(userData, "settings.json"), "utf8")).language).toBe("de");
 
